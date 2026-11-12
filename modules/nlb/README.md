@@ -5,7 +5,7 @@
 ### 1. Check Subnet Information and Available IP Count
 
 ```bash
-aws ec2 describe-subnets --profile welfan-lg-mfa --region ap-northeast-3 --filters "Name=cidr-block,Values=192.168.26.128/26" --query 'Subnets[*].[SubnetId,CidrBlock,AvailableIpAddressCount]' --output table
+aws ec2 describe-subnets --profile welfan-lg-mfa-tf --region ap-northeast-3 --filters "Name=cidr-block,Values=192.168.26.128/26" --query 'Subnets[*].[SubnetId,CidrBlock,AvailableIpAddressCount]' --output table
 ```
 
 **Output:**
@@ -21,7 +21,7 @@ aws ec2 describe-subnets --profile welfan-lg-mfa --region ap-northeast-3 --filte
 ### 2. Check Currently Used IP Addresses
 
 ```bash
-aws ec2 describe-network-interfaces --profile welfan-lg-mfa --region ap-northeast-3 --filters "Name=subnet-id,Values=subnet-0d052d81b1c098346" --query 'NetworkInterfaces[*].PrivateIpAddress' --output table
+aws ec2 describe-network-interfaces --profile welfan-lg-mfa-tf --region ap-northeast-3 --filters "Name=subnet-id,Values=subnet-0d052d81b1c098346" --query 'NetworkInterfaces[*].PrivateIpAddress' --output table
 ```
 
 **Output:**
