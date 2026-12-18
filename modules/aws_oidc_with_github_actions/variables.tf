@@ -1,5 +1,6 @@
 variable "app_name" {
   description = "The name of the application"
+  type        = string
 }
 
 variable "oidc_url" {
@@ -37,15 +38,37 @@ variable "github_repositories" {
 }
 
 variable "subject_claims" {
-  description = "Exact GitHub OIDC `sub` claims allowed to assume the role, e.g. [\"repo:org/repo:environment:production\"] or [\"repo:org/repo:ref:refs/heads/main\"]. Empty = the PERMISSIVE default repo:<org>/<repo>:* for every github_repositories entry (any branch/PR/tag). Set explicit claims in production — a bare :* lets any workflow run assume the role."
+  description = <<-EOT
+    Exact GitHub OIDC `sub` claims allowed to assume the role — one per deploy context, e.g.
+    "repo:<org>/<repo>:environment:production" (a job with `environment: production`) or
+    "repo:<org>/<repo>:ref:refs/heads/main". Required and matched with StringEquals: a wildcard
+    such as repo:<org>/<repo>:* would let any branch, pull request or tag of the repo assume the
+    role, so the module has no default and rejects `*` and `?`. Every claim must name one of
+    `github_repositories` under `github_org`.
+  EOT
   type        = list(string)
-  default     = []
+  nullable    = false
+
+  validation {
+    condition     = length(var.subject_claims) > 0
+    error_message = "subject_claims must list at least one exact claim, e.g. repo:<org>/<repo>:environment:production."
+  }
+
+  validation {
+    condition     = alltrue([for c in var.subject_claims : length(regexall("[*?]", c)) == 0])
+    error_message = "subject_claims must not contain * or ? — a wildcard trusts every workflow run of the repo."
+  }
+
+  validation {
+    condition     = alltrue([for c in var.subject_claims : can(regex("^repo:[^/:]+/[^/:]+:.+$", c))])
+    error_message = "Each subject_claims entry must look like repo:<org>/<repo>:<context>."
+  }
 }
 
 variable "attach_default_permissions_policy" {
-  description = "Attach the module's built-in broad permissions policy (ECR/ECS/CodeDeploy/CloudFront/S3 on Resource:*). Set false to keep the role permission-less and attach your own least-privilege policies from the caller."
+  description = "Attach the module's built-in policy (ECR/ECS/CodeDeploy/CloudFront/S3 actions on Resource \"*\"). Lab use only: it lets the role push to every repository and deploy every service in the account. Leave false and attach a least-privilege policy to `iam_role_name` from the caller."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "iam_role_name" {
@@ -73,8 +96,9 @@ variable "iam_role_path" {
 }
 
 variable "passrole_target_role_arns" {
-  description = "ARNs of the IAM roles that can pass a role to the service."
+  description = "Roles the built-in policy may pass to ecs-tasks.amazonaws.com. Read only when attach_default_permissions_policy = true."
   type        = list(string)
+  default     = []
 }
 
 variable "tags" {

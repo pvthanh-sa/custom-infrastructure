@@ -7,7 +7,8 @@ Terraform module which creates CodeDeploy application and deployment group for E
 This module supports creating:
 
 - **CodeDeploy Application** - ECS compute platform application
-- **Deployment Group** - Blue/Green deployment configuration
+- **Deployment Group** - Blue/Green deployment configuration; rolls back on deployment failure, and
+  on a CloudWatch alarm when `alarm_names` is set
 - **S3 Bucket** - Revision storage for AppSpec files
 - **IAM Role** - CodeDeploy service role
 - **Deployment Scripts** - Auto-generated deployment scripts
@@ -102,6 +103,27 @@ module "codedeploy_ecs" {
 | `CodeDeployDefault.ECSCanary10Percent5Minutes`      | 10% first, then remaining after 5min  |
 | `CodeDeployDefault.ECSCanary10Percent15Minutes`     | 10% first, then remaining after 15min |
 
+### Example 4: Production — roll back on an alarm
+
+```terraform
+module "codedeploy_ecs" {
+  source = "../../modules/codedeploy"
+  # ... the inputs of Example 1 ...
+
+  # Any of these in ALARM during the deployment stops it and moves traffic back to the old task set.
+  alarm_names = [
+    module.alarm_api_5xx.alarm_name,       # target-group 5xx
+    module.alarm_api_unhealthy.alarm_name, # unhealthy hosts
+  ]
+  # Alarms are watched until the old task set is terminated: keep it long enough for them to fire.
+  termination_wait_time_in_minutes = 15
+}
+```
+
+An alarm needs enough datapoints to fire inside that window — a 1-minute period with 2 of 3
+datapoints is a common shape. The old task set runs for the whole wait, so the service is at double
+capacity for those minutes.
+
 ## Blue/Green Deployment Flow
 
 ```
@@ -143,6 +165,11 @@ module "codedeploy_ecs" {
 | deployment_config_name     | CodeDeploy deployment config name    | `string`      | `"CodeDeployDefault.ECSAllAtOnce"` |    no    |
 | revision_appspec_key       | S3 key for AppSpec file              | `string`      | `"appspec.yaml"`                   |    no    |
 | revision_bundle_type       | Revision bundle type                 | `string`      | `"yaml"`                           |    no    |
+| alarm_names                | CloudWatch alarms watched during each deployment (≤ 10); any in ALARM rolls it back | `list(string)` | `[]` |    no    |
+| ignore_alarm_poll_failure  | Continue when the alarms' state cannot be read | `bool` | `false` |    no    |
+| termination_wait_time_in_minutes | Minutes the old task set keeps running after traffic moves (instant rollback window; alarms watched until it ends) | `number` | `1` |    no    |
+| appspec_retention_days     | Days after which current AppSpec objects expire; `null` = never (the live keys a rotation or rollback needs) | `number` | `null` |    no    |
+| appspec_noncurrent_retention_days | Days to keep overwritten AppSpec versions | `number` | `7` |    no    |
 | tags                       | Tags to apply to resources           | `map(string)` | `{}`                               |    no    |
 
 ## Outputs

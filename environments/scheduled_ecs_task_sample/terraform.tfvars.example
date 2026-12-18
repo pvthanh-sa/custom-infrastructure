@@ -1,0 +1,37 @@
+# environments/scheduled_ecs_task_sample/terraform.tfvars.example
+# The values of the environment this sample was taken from: welfan-remark's Remark AI Tool in Osaka
+# production. Copy to terraform.tfvars (gitignored) and replace what differs for your environment.
+# No secret belongs here — the database password goes to Secrets Manager (README → First apply).
+
+region      = "ap-northeast-3"
+profile     = "welfan-lg-mfa-tf"
+environment = "prod"
+app_name    = "remark-ai-tool"
+
+vpc_id     = "vpc-xxxxxxxxxxxxxxxxx"
+subnet_ids = ["subnet-xxxxxxxxxxxxxxxxx", "subnet-yyyyyyyyyyyyyyyyy"]
+
+onprem_db_cidr = "192.168.0.0/24"
+onprem_db_port = 1433
+
+# The deploy role trusts only repo:liongarden/welfan-remark:environment:production
+github_org        = "liongarden"
+github_repository = "welfan-remark"
+
+# Full commit SHA CI tagged the image with (or sha256:<digest>). Changing it is the release.
+remark_ai_tool_image = "0000000000000000000000000000000000000000"
+
+# Keep false until the password is set and the image is in ECR
+remark_ai_tool_enabled     = false
+remark_ai_tool_schedule    = "rate(1 hour)"
+remark_ai_tool_task_cpu    = "256"
+remark_ai_tool_task_memory = "512"
+
+remark_ai_tool_environment_vars = {
+  LOG_LEVEL       = "INFO" # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  DATABASE_HOST   = "192.168.0.x"
+  DATABASE_PORT   = "1433"
+  DATABASE_NAME   = "WELFAN_DB"
+  DATABASE_USER   = "<db user>"
+  DATABASE_SCHEMA = "WELFAN"
+}

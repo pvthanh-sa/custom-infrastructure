@@ -93,10 +93,10 @@ variable "ecs_platform_version" {
   default     = "LATEST"
 }
 
-variable "ecs_task_role_arn" {
-  description = "ARN of the ECS task role (optional)"
-  type        = string
-  default     = null
+variable "ecs_pass_role_arns" {
+  description = "Roles EventBridge may pass to ECS when it starts the task — the task definition's task role and execution role. Empty = any role, limited only by iam:PassedToService = ecs-tasks.amazonaws.com; set both ARNs for least privilege."
+  type        = list(string)
+  default     = []
 }
 
 # Lambda Target Configuration (when target_type = "lambda")

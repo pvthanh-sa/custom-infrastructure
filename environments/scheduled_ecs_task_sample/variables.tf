@@ -1,62 +1,120 @@
 variable "region" {
-  type = string
+  description = "AWS region of the environment (ap-northeast-3 = Osaka)"
+  type        = string
 }
+
 variable "profile" {
-  type = string
+  description = "AWS CLI profile Terraform runs with"
+  type        = string
 }
+
 variable "environment" {
+  description = "Environment prefix: dev, demo, stg or prod. It prefixes every resource name and selects the GitHub Environment the deploy role trusts (locals.tf)."
   type        = string
-  description = "The environment for the application (e.g., stg, prod)"
+
+  validation {
+    condition     = contains(["dev", "demo", "stg", "prod"], var.environment)
+    error_message = "environment must be one of dev, demo, stg, prod."
+  }
 }
+
 variable "app_name" {
-  description = "The name of the application"
+  description = "Application name; resources are named <environment>-<app_name>"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{1,40}$", var.app_name))
+    error_message = "app_name must be lowercase letters, digits and hyphens, starting with a letter."
+  }
 }
 
-# Namecard Extracting Module
+# ----------------------------------------
+# Network
+# ----------------------------------------
+
 variable "vpc_id" {
-  description = "The ID of the VPC"
+  description = "VPC the task runs in"
   type        = string
 }
 
-# Define the variable for subnet IDs
 variable "subnet_ids" {
-  description = "List of subnet IDs"
+  description = "Private subnets for the task (routes to the on-premise network over the S2S VPN)"
   type        = list(string)
 }
 
-# OIDC identity provider for GitHub Actions
-variable "thumbprint_list" {
-  description = "A list of server certificate thumbprints for the OpenID Connect (OIDC) identity provider's server certificate(s)."
-  type        = list(string)
+variable "onprem_db_cidr" {
+  description = "On-premise network holding the database, reached over the S2S VPN"
+  type        = string
+
+  validation {
+    condition     = can(cidrhost(var.onprem_db_cidr, 0)) && !endswith(var.onprem_db_cidr, "/0")
+    error_message = "onprem_db_cidr must be a CIDR block narrower than /0."
+  }
 }
 
+variable "onprem_db_port" {
+  description = "TCP port of the on-premise database (MSSQL default 1433)"
+  type        = number
+  default     = 1433
+}
 
-# SLACK Module
+# ----------------------------------------
+# GitHub Actions deploy role
+# ----------------------------------------
+
+variable "github_org" {
+  description = "GitHub organisation of the application repository"
+  type        = string
+}
+
+variable "github_repository" {
+  description = "Application repository whose deploy job pushes the image (name only, no org). No default: a copy of this environment must name its own repository rather than inherit trust in another one."
+  type        = string
+
+  validation {
+    condition     = can(regex("^[A-Za-z0-9_.-]+$", var.github_repository))
+    error_message = "github_repository is the repository name only, e.g. welfan-remark."
+  }
+}
+
+# ----------------------------------------
+# Slack alerts
+# ----------------------------------------
+
 variable "slack_workspace_id" {
-  type    = string
-  default = "T03ARELF1" #ワークスペースIDを入力
-}
-
-variable "slack_notice_channel_id" {
-  type    = string
-  default = "C08MRFN2T5L" #チャネルIDを入力
+  description = "Slack workspace ID for AWS Chatbot"
+  type        = string
+  default     = "T03ARELF1"
 }
 
 variable "slack_alert_channel_id" {
-  type    = string
-  default = "C08N2NV74LT" #チャネルIDを入力
+  description = "Slack channel ID that receives the alarms"
+  type        = string
+  default     = "C08N2NV74LT"
 }
 
-
+# ----------------------------------------
 # Remark AI Tool - Scheduled ECS Task
+# ----------------------------------------
+
+variable "remark_ai_tool_image" {
+  description = "Image the task runs: the full 40-character commit SHA CI tagged it with, or its digest (sha256:<64 hex>). Changing it is the release (README → Release)."
+  type        = string
+
+  validation {
+    condition     = can(regex("^([0-9a-f]{40}|sha256:[0-9a-f]{64})$", var.remark_ai_tool_image))
+    error_message = "remark_ai_tool_image must be a full 40-character commit SHA or sha256:<64 hex> — never latest or a short SHA."
+  }
+}
+
 variable "remark_ai_tool_enabled" {
-  description = "Enable the Remark AI Tool scheduled task"
+  description = "Enable the schedule. Keep false until the database password is set and the image is pushed."
   type        = bool
   default     = true
 }
 
 variable "remark_ai_tool_schedule" {
-  description = "Schedule expression for Remark AI Tool (rate or cron)"
+  description = "Schedule expression for Remark AI Tool (rate or cron, UTC)"
   type        = string
   default     = "rate(1 hour)"
 }
@@ -74,13 +132,12 @@ variable "remark_ai_tool_task_memory" {
 }
 
 variable "remark_ai_tool_environment_vars" {
-  description = "Environment variables for Remark AI Tool container"
+  description = "Plain (non-secret) environment variables for the container. Secrets go to Secrets Manager and container_secrets, never here."
   type        = map(string)
   default     = {}
-}
 
-variable "remark_ai_tool_db_password" {
-  description = "Database password for Remark AI Tool (stored in Secrets Manager)"
-  type        = string
-  sensitive   = true
+  validation {
+    condition     = alltrue([for k in keys(var.remark_ai_tool_environment_vars) : length(regexall("(?i)(password|secret|token|api_?key)", k)) == 0])
+    error_message = "A key that looks like a secret (PASSWORD, SECRET, TOKEN, API_KEY) belongs in Secrets Manager, not in remark_ai_tool_environment_vars."
+  }
 }

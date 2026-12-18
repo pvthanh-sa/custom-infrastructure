@@ -15,13 +15,13 @@ A Terraform module for creating an ECS cluster, task definition, IAM roles, and 
 
 ```hcl
 module "ecs_scheduled_task" {
-  source = "../modules/ecs_scheduled_task"
+  source = "../../modules/ecs_scheduled_task"
 
-  app_name    = "welfan-remark-ai-tool"
-  cluster_name = "welfan-remark-ai-tool"
+  app_name     = "prod-my-job"
+  cluster_name = "prod-my-job"
 
-  # Container Configuration
-  ecr_image_uri   = "123456789012.dkr.ecr.ap-northeast-1.amazonaws.com/my-app:latest"
+  # Container Configuration — pinned by digest (or a commit-SHA tag on an IMMUTABLE repository)
+  ecr_image_uri   = "${module.ecr.repository_url}@sha256:<64-hex digest>"
   container_name  = "app"
   task_cpu        = "256"
   task_memory     = "512"
@@ -75,7 +75,7 @@ Valid Fargate CPU and memory combinations:
 | Name               | Description                          | Type          | Default    | Required |
 | ------------------ | ------------------------------------ | ------------- | ---------- | :------: |
 | app_name           | Application name for resource naming | `string`      | n/a        |   yes    |
-| ecr_image_uri      | ECR image URI for the container      | `string`      | n/a        |   yes    |
+| ecr_image_uri      | Pinned image: `<repo>@sha256:…` or `<repo>:<tag>`, never `:latest` | `string` | n/a |   yes    |
 | cluster_name       | Name of the ECS cluster              | `string`      | `app_name` |    no    |
 | container_name     | Name of the container                | `string`      | `"app"`    |    no    |
 | task_cpu           | CPU units for the task               | `string`      | `"256"`    |    no    |
@@ -92,9 +92,10 @@ Valid Fargate CPU and memory combinations:
 | task_definition_arn     | ARN of the ECS task definition   |
 | task_execution_role_arn | ARN of the task execution role   |
 | task_role_arn           | ARN of the task role             |
+| task_definition_family  | Family of the task definition    |
 | log_group_name          | Name of the CloudWatch log group |
 
 ## Requirements
 
-- Terraform >= 1.0
-- AWS Provider >= 4.0
+- Terraform >= 1.9
+- AWS Provider >= 6.0.0
