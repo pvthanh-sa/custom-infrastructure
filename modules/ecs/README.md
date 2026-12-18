@@ -203,7 +203,8 @@ module "ecs_server" {
 
   # Secrets — create the "<app_name>-secrets" container; populate its value
   # out-of-band (see the "Secrets" section). Non-sensitive env vars and the
-  # secret `valueFrom` wiring are set in CI/CD's taskdef.json at deploy time.
+  # secret `valueFrom` wiring are applied by the app pipeline at deploy time
+  # (the guideline's app-cicd kit: deploy/ecs/<env>.env and <env>.secrets).
   create_app_secret = true
 
   tags = local.tags
@@ -434,8 +435,11 @@ model: Terraform creates just the container and grants the task read access — 
 Terraform state, tfvars, or git. Every secret the app needs is a key inside that
 one JSON, managed out-of-band.
 
-Referencing keys — in the task definition's `secrets` entries (typically wired in
-CI/CD's `taskdef.json`, since the service ignores `task_definition` changes):
+Referencing keys — in the task definition's `secrets` entries. The service ignores
+`task_definition` changes, so the app pipeline writes them on every deploy: with the
+guideline's app-cicd kit, list the key names in the app repo's `deploy/ecs/<env>.secrets`
+(names only, never values) and set `APP_SECRETS_ARN` in its GitHub Environment; each line
+becomes an entry like:
 
 ```json
 { "name": "DB_PASSWORD", "valueFrom": "<app_secrets_arn>:db_password::" }

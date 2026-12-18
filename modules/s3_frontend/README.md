@@ -54,6 +54,13 @@ The module picks one URI rewrite strategy per distribution. Set via `routing_mod
 Leave `routing_mode = null` and the module falls back to the deprecated
 `enable_spa_router` boolean (kept for backward compatibility).
 
+**Pair a router with `spa_mode = false`.** `spa_mode = true` (the default, kept for existing callers)
+answers every 403/404 with `index.html` and a 200 — including a JavaScript chunk that is missing after
+a deploy, which then reaches the browser as an HTML page. With `routing_mode = "spa"` or `"nextjs"` the
+router already serves the routes, so `spa_mode = false` costs nothing and keeps a missing file an
+honest 404. The one route shape the SPA router does not rewrite is a last path segment containing a
+dot (`/users/jane.doe`); such an app keeps `spa_mode = true`.
+
 ## Canonical-domain redirect (`canonical_domain`)
 
 Force every incoming request to resolve to one canonical host. Most useful for
@@ -118,7 +125,7 @@ module "frontend" {
   route_53_zone_id    = data.aws_route53_zone.main.zone_id
 
   routing_mode = "spa"
-  spa_mode     = true
+  spa_mode     = false # the router serves the routes; a missing asset stays a real 404
 
   create_cloudfront_function = true               # basic auth in front of staging
   basic_auth_password        = var.staging_password

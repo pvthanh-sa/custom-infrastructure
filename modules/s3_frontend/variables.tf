@@ -121,7 +121,16 @@ variable "default_root_object" {
 }
 
 variable "spa_mode" {
-  description = "Enable SPA mode (redirect 403/404 to index.html for client-side routing)"
+  description = <<-EOT
+    Answer every 403/404 with index.html and status 200 (CloudFront custom error responses).
+    The legacy way to serve client-side routes, and it has a cost: a MISSING asset
+    (/assets/app.<hash>.js after a deploy) also comes back as index.html with a 200, so the
+    browser fails on HTML-as-JavaScript instead of a 404 the app could recover from.
+    With routing_mode = "spa" or "nextjs" the router function already rewrites routes to their
+    HTML — set spa_mode = false there, so a missing file is an honest 404. Keep true only
+    without a router function, or for routes whose last path segment contains a dot
+    (/users/jane.doe), which the SPA router leaves alone.
+  EOT
   type        = bool
   default     = true
 }
