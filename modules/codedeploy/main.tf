@@ -34,7 +34,16 @@ resource "aws_codedeploy_deployment_group" "this" {
 
   auto_rollback_configuration {
     enabled = true
-    events  = ["DEPLOYMENT_FAILURE"]
+    events  = length(var.alarm_names) > 0 ? ["DEPLOYMENT_FAILURE", "DEPLOYMENT_STOP_ON_ALARM"] : ["DEPLOYMENT_FAILURE"]
+  }
+
+  dynamic "alarm_configuration" {
+    for_each = length(var.alarm_names) > 0 ? [1] : []
+    content {
+      enabled                   = true
+      alarms                    = var.alarm_names
+      ignore_poll_alarm_failure = var.ignore_alarm_poll_failure
+    }
   }
 
   blue_green_deployment_config {
@@ -44,7 +53,7 @@ resource "aws_codedeploy_deployment_group" "this" {
 
     terminate_blue_instances_on_deployment_success {
       action                           = "TERMINATE"
-      termination_wait_time_in_minutes = 1
+      termination_wait_time_in_minutes = var.termination_wait_time_in_minutes
     }
   }
 
@@ -139,9 +148,13 @@ resource "aws_s3_bucket_lifecycle_configuration" "codedeploy_revisions" {
     # Apply to all objects in the bucket
     filter {}
 
-    # Delete appspec files after retention period (default 90 days)
-    expiration {
-      days = var.appspec_retention_days
+    # Current objects expire only when appspec_retention_days is set: the bucket holds the live
+    # AppSpec keys, and expiring them leaves a rotation or a rollback with nothing to deploy.
+    dynamic "expiration" {
+      for_each = var.appspec_retention_days == null ? [] : [var.appspec_retention_days]
+      content {
+        days = expiration.value
+      }
     }
 
     # Clean up old versions quickly (if versioning enabled)
