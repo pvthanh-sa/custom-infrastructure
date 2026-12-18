@@ -15,3 +15,15 @@ variable "tags" {
   description = "Tags to apply to resources"
   default     = {}
 }
+variable "description" {
+  description = "Description of the IAM role (null = none)"
+  type        = string
+  default     = null
+}
+variable "inline_policies" {
+  description = "Inline policies embedded in the role, keyed by policy name; each `policy` is a JSON document (build it with data.aws_iam_policy_document)"
+  type = map(object({
+    policy = string
+  }))
+  default = {}
+}

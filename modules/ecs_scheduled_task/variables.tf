@@ -19,8 +19,13 @@ variable "cluster_name" {
 
 # Task Definition Configuration
 variable "ecr_image_uri" {
-  description = "ECR image URI for the container"
+  description = "Image the task runs, pinned: <repo>@sha256:<digest> (preferred) or <repo>:<tag> on an IMMUTABLE repository. Never :latest — a schedule would run whatever was pushed last, scanned or not."
   type        = string
+
+  validation {
+    condition     = can(regex("(@sha256:[0-9a-f]{64}|:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127})$", var.ecr_image_uri)) && !endswith(var.ecr_image_uri, ":latest")
+    error_message = "ecr_image_uri must end in @sha256:<digest> or :<tag>, and the tag must not be latest."
+  }
 }
 
 variable "container_name" {

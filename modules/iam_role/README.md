@@ -8,6 +8,7 @@ This module supports creating:
 
 - **IAM Role** - Role with trust policy
 - **Policy Attachments** - Multiple policy attachments
+- **Inline Policies** - Policies embedded in the role, for permissions scoped to one resource
 - **Service Principal** - Support for various AWS service principals
 
 ## Usage
@@ -89,6 +90,31 @@ module "codedeploy_role" {
 }
 ```
 
+### Example 5: Inline policy scoped to one resource
+
+```terraform
+data "aws_iam_policy_document" "run_task" {
+  statement {
+    actions   = ["ecs:RunTask"]
+    resources = [aws_ecs_task_definition.job.arn]
+  }
+}
+
+module "scheduler_role" {
+  source = "../../modules/iam_role"
+
+  name            = "${var.app_name}-eventbridge-role"
+  description     = "EventBridge role that starts ${var.app_name}"
+  identifier      = "events.amazonaws.com"
+  policy_arns_map = {}
+  inline_policies = {
+    "ecs-run-task" = { policy = data.aws_iam_policy_document.run_task.json }
+  }
+
+  tags = local.tags
+}
+```
+
 ## Common Service Principals
 
 | Service           | Identifier                   |
@@ -122,6 +148,8 @@ module "codedeploy_role" {
 | name            | Name of the IAM role         | `string`      | n/a     |   yes    |
 | identifier      | AWS service principal        | `string`      | n/a     |   yes    |
 | policy_arns_map | Map of policy ARNs to attach | `map(string)` | n/a     |   yes    |
+| description     | Description of the role      | `string`      | `null`  |    no    |
+| inline_policies | Inline policies, keyed by name; each value `{ policy = <JSON> }` | `map(object({ policy = string }))` | `{}` | no |
 | tags            | Tags to apply to resources   | `map(string)` | `{}`    |    no    |
 
 ## Outputs
@@ -142,8 +170,8 @@ module "codedeploy_role" {
 
 | Name      | Version  |
 | --------- | -------- |
-| terraform | >= 1.4.0 |
-| aws       | >= 5.0.0 |
+| terraform | >= 1.9     |
+| aws       | >= 6.0.0, < 7.0.0 |
 
 ## License
 

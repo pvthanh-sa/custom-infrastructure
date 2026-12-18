@@ -1,7 +1,3 @@
-data "aws_region" "current" {}
-
-data "aws_caller_identity" "current" {}
-
 locals {
   rule_name = var.rule_name != null ? var.rule_name : "${var.app_name}-scheduled-rule"
 

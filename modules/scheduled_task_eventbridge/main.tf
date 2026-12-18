@@ -11,6 +11,44 @@ resource "aws_cloudwatch_event_rule" "this" {
 }
 
 # IAM Role for EventBridge to invoke targets
+data "aws_iam_policy_document" "ecs_run_task" {
+  count = local.is_ecs_target ? 1 : 0
+
+  statement {
+    sid       = "RunTask"
+    actions   = ["ecs:RunTask"]
+    resources = [var.ecs_task_definition_arn]
+
+    condition {
+      test     = "ArnEquals"
+      variable = "ecs:cluster"
+      values   = [var.ecs_cluster_arn]
+    }
+  }
+
+  statement {
+    sid       = "PassTaskRoles"
+    actions   = ["iam:PassRole"]
+    resources = length(var.ecs_pass_role_arns) > 0 ? var.ecs_pass_role_arns : ["*"]
+
+    condition {
+      test     = "StringEquals"
+      variable = "iam:PassedToService"
+      values   = ["ecs-tasks.amazonaws.com"]
+    }
+  }
+}
+
+data "aws_iam_policy_document" "lambda_invoke" {
+  count = local.is_lambda_target ? 1 : 0
+
+  statement {
+    sid       = "InvokeFunction"
+    actions   = ["lambda:InvokeFunction"]
+    resources = [var.lambda_function_arn]
+  }
+}
+
 module "eventbridge_role" {
   source = "../iam_role"
 
@@ -21,50 +59,8 @@ module "eventbridge_role" {
   policy_arns_map = {}
 
   inline_policies = merge(
-    local.is_ecs_target ? {
-      "ecs-run-task" = {
-        policy = jsonencode({
-          Version = "2012-10-17"
-          Statement = [
-            {
-              Effect = "Allow"
-              Action = [
-                "ecs:RunTask"
-              ]
-              Resource = var.ecs_task_definition_arn
-            },
-            {
-              Effect = "Allow"
-              Action = [
-                "iam:PassRole"
-              ]
-              Resource = "*"
-              Condition = {
-                StringLike = {
-                  "iam:PassedToService" = "ecs-tasks.amazonaws.com"
-                }
-              }
-            }
-          ]
-        })
-      }
-    } : {},
-    local.is_lambda_target ? {
-      "lambda-invoke" = {
-        policy = jsonencode({
-          Version = "2012-10-17"
-          Statement = [
-            {
-              Effect = "Allow"
-              Action = [
-                "lambda:InvokeFunction"
-              ]
-              Resource = var.lambda_function_arn
-            }
-          ]
-        })
-      }
-    } : {}
+    local.is_ecs_target ? { "ecs-run-task" = { policy = data.aws_iam_policy_document.ecs_run_task[0].json } } : {},
+    local.is_lambda_target ? { "lambda-invoke" = { policy = data.aws_iam_policy_document.lambda_invoke[0].json } } : {}
   )
 
   tags = var.tags
