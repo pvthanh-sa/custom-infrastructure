@@ -24,9 +24,23 @@ resource "aws_iam_role" "github" {
       "Name" = "${var.app_name}-${var.iam_role_name}"
     }
   )
+
+  lifecycle {
+    precondition {
+      condition = alltrue([
+        for c in var.subject_claims : contains(
+          [for r in var.github_repositories : "repo:${var.github_org}/${r}"],
+          join(":", slice(split(":", c), 0, 2))
+        )
+      ])
+      error_message = "Every subject_claims entry must name a repository listed in github_repositories under github_org (repo:<github_org>/<repo>:...)."
+    }
+  }
 }
 
 data "aws_iam_policy_document" "github_actions_permissions" {
+  count = var.attach_default_permissions_policy ? 1 : 0
+
   statement {
     actions = [
       "ecr:GetAuthorizationToken",
@@ -93,7 +107,7 @@ resource "aws_iam_policy" "github_actions_policy" {
   count       = var.attach_default_permissions_policy ? 1 : 0
   name        = "${var.app_name}-github-actions-policy"
   description = "Policy for GitHub Actions"
-  policy      = data.aws_iam_policy_document.github_actions_permissions.json
+  policy      = data.aws_iam_policy_document.github_actions_permissions[0].json
 
   tags = merge(
     var.tags,
