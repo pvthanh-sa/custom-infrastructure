@@ -41,10 +41,13 @@ variable "subject_claims" {
   description = <<-EOT
     Exact GitHub OIDC `sub` claims allowed to assume the role — one per deploy context, e.g.
     "repo:<org>/<repo>:environment:production" (a job with `environment: production`) or
-    "repo:<org>/<repo>:ref:refs/heads/main". Required and matched with StringEquals: a wildcard
-    such as repo:<org>/<repo>:* would let any branch, pull request or tag of the repo assume the
-    role, so the module has no default and rejects `*` and `?`. Every claim must name one of
-    `github_repositories` under `github_org`.
+    "repo:<org>/<repo>:ref:refs/heads/main". A repository created, renamed or transferred after
+    2026-07-15 issues "repo:<org>@<org-id>/<repo>@<repo-id>:<context>" instead; read the prefix a
+    repository uses with
+    `gh api repos/<org>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix`.
+    Required and matched with StringEquals: a wildcard such as repo:<org>/<repo>:* would let any
+    branch, pull request or tag of the repo assume the role, so the module has no default and
+    rejects `*` and `?`. Every claim must name one of `github_repositories` under `github_org`.
   EOT
   type        = list(string)
   nullable    = false
@@ -60,8 +63,8 @@ variable "subject_claims" {
   }
 
   validation {
-    condition     = alltrue([for c in var.subject_claims : can(regex("^repo:[^/:]+/[^/:]+:.+$", c))])
-    error_message = "Each subject_claims entry must look like repo:<org>/<repo>:<context>."
+    condition     = alltrue([for c in var.subject_claims : can(regex("^repo:([^/:@]+/[^/:@]+|[^/:@]+@[0-9]+/[^/:@]+@[0-9]+):.+$", c))])
+    error_message = "Each subject_claims entry must look like repo:<org>/<repo>:<context> or repo:<org>@<org-id>/<repo>@<repo-id>:<context> (both IDs or neither)."
   }
 }
 

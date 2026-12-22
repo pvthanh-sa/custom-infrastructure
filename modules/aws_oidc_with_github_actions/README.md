@@ -110,6 +110,20 @@ Use an environment for anything that deploys: its deployment-branch policy decid
 use it, and the claim stays the same across releases. A repository with a customised OIDC subject
 template issues a different `sub` format; this module expects the default one.
 
+**`repo:<org>/<repo>` has two forms, and the trust must use the one the repository issues.** A
+repository created, renamed or transferred after 2026-07-15 (github.com) puts the numeric IDs in the
+subject: `repo:<org>@<org-id>/<repo>@<repo-id>:environment:<name>`. An older repository keeps
+`repo:<org>/<repo>:…` until it opts in, is renamed or is transferred — any of these changes its `sub`,
+and a trust on the old string stops matching. Read the prefix, then append `:<context>`:
+
+```sh
+gh api repos/<org>/<repo>/actions/oidc/customization/sub --jq .sub_claim_prefix
+# repo:your-organization@123456/your-app-server@456789
+```
+
+`github_org` and `github_repositories` stay plain names in both cases. To move a live repository
+without a failed deploy, list both forms in `subject_claims`, switch, then drop the old one.
+
 ## GitHub Actions Workflow Configuration
 
 ```yaml
@@ -184,12 +198,14 @@ service and bucket in the account — plus `iam:PassRole` on `passrole_target_ro
 
 3. **Trust is exact**: a claim must match the token's `sub` character for character, including the
    case of the organisation and repository names. A job that cannot assume the role usually runs
-   without the `environment:` its claim names.
+   without the `environment:` its claim names, or its repository issues the other subject form
+   (*Choosing the claim*).
 
 ## Tests
 
 `tests/trust.tftest.hcl` proves the fail-closed trust (exact claims with `StringEquals`; wildcard,
-empty, malformed, unlisted-repo and other-org claims rejected; no policy unless asked). It runs
+empty, malformed, unlisted-repo and other-org claims rejected, in both subject forms; no policy unless
+asked). It runs
 offline with mock providers — no AWS credentials:
 
 ```sh
