@@ -27,13 +27,15 @@ resource "aws_iam_role" "github" {
 
   lifecycle {
     precondition {
+      # Compared by name, without the `@<id>` parts of an immutable subject: `@` cannot appear in an
+      # organisation or repository name. The trust policy still gets the claim exactly as given.
       condition = alltrue([
         for c in var.subject_claims : contains(
           [for r in var.github_repositories : "repo:${var.github_org}/${r}"],
-          join(":", slice(split(":", c), 0, 2))
+          replace(join(":", slice(split(":", c), 0, 2)), "/@[0-9]+/", "")
         )
       ])
-      error_message = "Every subject_claims entry must name a repository listed in github_repositories under github_org (repo:<github_org>/<repo>:...)."
+      error_message = "Every subject_claims entry must name a repository listed in github_repositories under github_org (repo:<github_org>/<repo>:... or repo:<github_org>@<id>/<repo>@<id>:...)."
     }
   }
 }
